@@ -1,0 +1,10 @@
+pyproject.toml
+setup.py
+MyTestProject/__init__.py
+MyTestProject/ui_extension_example.py
+MyTestProject.egg-info/PKG-INFO
+MyTestProject.egg-info/SOURCES.txt
+MyTestProject.egg-info/dependency_links.txt
+MyTestProject.egg-info/entry_points.txt
+MyTestProject.egg-info/not-zip-safe
+MyTestProject.egg-info/top_level.txt

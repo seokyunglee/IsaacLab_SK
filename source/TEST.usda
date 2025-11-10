@@ -1,0 +1,1259 @@
+#usda 1.0
+(
+    customLayerData = {
+        dictionary cameraSettings = {
+            dictionary Front = {
+                double3 position = (5, 0, 0)
+                double radius = 5
+            }
+            dictionary Perspective = {
+                double3 position = (6.658025027194161, 10.735113472241817, 10.932222906306132)
+                double3 target = (7.446882470674154e-7, 1.7643528771316142e-7, -0.0000019961638422216765)
+            }
+            dictionary Right = {
+                double3 position = (0, -5, 0)
+                double radius = 5
+            }
+            dictionary Top = {
+                double3 position = (0, 0, 5)
+                double radius = 5
+            }
+            string boundCamera = "/OmniverseKit_Persp"
+        }
+        dictionary omni_layer = {
+            string authoring_layer = "./TEST.usda"
+            dictionary locked = {
+            }
+            dictionary muteness = {
+            }
+        }
+        dictionary renderSettings = {
+            int "rtx:externalFrameCounter" = 89937
+        }
+    }
+    defaultPrim = "World"
+    endTimeCode = 1000000
+    metersPerUnit = 1
+    startTimeCode = 0
+    timeCodesPerSecond = 60
+    upAxis = "Z"
+)
+
+def Xform "World"
+{
+    def Xform "Server1"
+    {
+        custom string current_job = ""
+        custom float processing_time = 15
+        custom string[] queue = []
+        custom float remaining_time = 0
+        custom string state = "idle"
+        quatd xformOp:orient = (1, 0, 0, 0)
+        double3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-3, 3, 0.5)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+
+        def Mesh "server1"
+        {
+            float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+            int[] faceVertexCounts = [4, 4, 4, 4, 4, 4]
+            int[] faceVertexIndices = [0, 1, 3, 2, 4, 6, 7, 5, 6, 2, 3, 7, 4, 5, 1, 0, 4, 0, 2, 6, 5, 7, 3, 1]
+            normal3f[] normals = [(0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, -1), (0, 0, -1), (0, 0, -1), (0, 0, -1), (0, 1, 0), (0, 1, 0), (0, 1, 0), (0, 1, 0), (0, -1, 0), (0, -1, 0), (0, -1, 0), (0, -1, 0), (-1, 0, 0), (-1, 0, 0), (-1, 0, 0), (-1, 0, 0), (1, 0, 0), (1, 0, 0), (1, 0, 0), (1, 0, 0)] (
+                interpolation = "faceVarying"
+            )
+            point3f[] points = [(-0.5, -0.5, 0.5), (0.5, -0.5, 0.5), (-0.5, 0.5, 0.5), (0.5, 0.5, 0.5), (-0.5, -0.5, -0.5), (0.5, -0.5, -0.5), (-0.5, 0.5, -0.5), (0.5, 0.5, -0.5)]
+            texCoord2f[] primvars:st = [(0, 0), (1, 0), (1, 1), (0, 1), (1, 0), (1, 1), (0, 1), (0, 0), (0, 1), (0, 0), (1, 0), (1, 1), (0, 0), (1, 0), (1, 1), (0, 1), (0, 0), (1, 0), (1, 1), (0, 1), (1, 0), (1, 1), (0, 1), (0, 0)] (
+                interpolation = "faceVarying"
+            )
+            uniform token subdivisionScheme = "none"
+            quatd xformOp:orient = (1, 0, 0, 0)
+            double3 xformOp:scale = (1, 1, 1)
+            double3 xformOp:translate = (0, 0, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+        }
+
+        def OmniGraph "Working_server1" (
+            active = true
+        )
+        {
+            token evaluationMode = "Automatic"
+            token evaluator:type = "execution"
+            token fabricCacheBacking = "StageWithoutHistory"
+            int2 fileFormatVersion = (1, 9)
+            token pipelineStage = "pipelineStageSimulation"
+
+            def OmniGraphNode "script_node_01" (
+                prepend apiSchemas = ["NodeGraphNodeAPI"]
+            )
+            {
+                custom uint inputs:execIn (
+                    customData = {
+                        bool isExecution = 1
+                    }
+                )
+                prepend uint inputs:execIn.connect = [
+                    </World/Server1/Working_server1/on_stage_event.outputs:execOut>,
+                    </World/Server1/Working_server1/on_playback_tick.outputs:tick>,
+                ]
+                custom string inputs:script = """import omni.usd
+
+def compute(db):
+    # Server ID (string)
+    my_server_id = \"1\"
+    # Server prim path
+    server_prim_path = \"/World/Server1\"
+
+    # Get the USD Stage
+    stage = omni.usd.get_context().get_stage()
+    server_prim = stage.GetPrimAtPath(server_prim_path)
+    if not server_prim:
+        db.log_error(f\"Server prim {server_prim_path} not found.\")
+        return False
+
+    # Read the server's queue attribute (create if missing)
+    queue_attr = server_prim.GetAttribute(\"queue\")
+    queue = list(queue_attr.Get() or [])
+    # Traverse all prims in the stage
+    for prim in stage.Traverse():
+        name = prim.GetName()
+        if name.startswith(\"Job\"):  # e.g. Job1, Job2, ...
+            route_attr = prim.GetAttribute(\"route\")
+            if route_attr:
+                route_val = route_attr.Get()
+                if str(route_val) == my_server_id:
+                    if name not in queue:
+                        queue.append(name)
+                        queue_attr.Set(queue)
+                        db.log_info(f\"Added {name} to server {my_server_id}'s queue.\")
+    return True
+
+
+
+"""
+                custom token inputs:scriptPath
+                custom bool inputs:usePath
+                token node:type = "omni.graph.scriptnode.ScriptNode"
+                int node:typeVersion = 2
+                custom uint outputs:execOut (
+                    customData = {
+                        bool isExecution = 1
+                    }
+                )
+                custom bool state:omni_initialized
+                uniform token ui:nodegraph:node:expansionState = "open"
+                uniform float2 ui:nodegraph:node:pos = (-447.76413, -140.55548)
+            }
+
+            def OmniGraphNode "on_playback_tick" (
+                prepend apiSchemas = ["NodeGraphNodeAPI"]
+            )
+            {
+                token node:type = "omni.graph.action.OnPlaybackTick"
+                int node:typeVersion = 2
+                custom double outputs:deltaSeconds
+                custom double outputs:frame
+                custom uint outputs:tick (
+                    customData = {
+                        bool isExecution = 1
+                    }
+                )
+                custom double outputs:time
+                uniform token ui:nodegraph:node:expansionState = "open"
+                uniform float2 ui:nodegraph:node:pos = (-667.6511, -52.413254)
+            }
+
+            def OmniGraphNode "working" (
+                prepend apiSchemas = ["NodeGraphNodeAPI"]
+            )
+            {
+                custom uint inputs:execIn (
+                    customData = {
+                        bool isExecution = 1
+                    }
+                )
+                prepend uint inputs:execIn.connect = </World/Server1/Working_server1/script_node_01.outputs:execOut>
+                custom string inputs:script = """import omni.usd
+
+# Script 노드의 상태를 저장할 변수 (OmniGraph에서는 self/context 권장, 여기선 예시로 global 사용)
+job_start_time1 = None  # 작업 시작 시각(시뮬레이션 시간)
+
+# compute 함수: simulation_time을 입력으로 받음
+def compute(db):
+    global job_start_time1
+    simulation_time = db.inputs.simulation_time
+    server_prim_path = \"/World/Server1\"
+    stage = omni.usd.get_context().get_stage()
+    server_prim = stage.GetPrimAtPath(server_prim_path)
+    if not server_prim:
+        db.log_error(f\"Server prim {server_prim_path} not found.\")
+        return False
+
+    # 속성 가져오기
+    state_attr = server_prim.GetAttribute(\"state\")
+    queue_attr = server_prim.GetAttribute(\"queue\")
+    processing_time_attr = server_prim.GetAttribute(\"processing_time\")  # 작업 소요 시간(예: 180)
+    current_job_attr = server_prim.GetAttribute(\"current_job\")
+    remaining_time_attr = server_prim.GetAttribute(\"remaining_time\")
+
+    
+    state = state_attr.Get() if state_attr else \"idle\"
+    queue = list(queue_attr.Get() or [])
+    processing_time = processing_time_attr.Get() or 180  # 기본값 180초
+    current_job = current_job_attr.Get() if current_job_attr else \"\"
+
+    # 상태별 로직
+    if state == \"idle\" and queue:
+        # 작업 시작: queue에서 잡 pop, current_job에 저장
+        job_name = queue.pop(0)
+        queue_attr.Set(queue)
+        state_attr.Set(\"busy\")
+        job_start_time1 = simulation_time  # 작업 시작 시각을 변수에 저장
+        if current_job_attr:
+            current_job_attr.Set(job_name)
+        db.log_info(f\"Started processing {job_name}\")
+        if remaining_time_attr:
+            remaining_time_attr.Set(processing_time)
+
+    elif state == \"busy\":
+        if job_start_time1 is not None:
+            elapsed = simulation_time - job_start_time1
+            remaining = max(0, processing_time - elapsed)
+            if remaining_time_attr:
+                remaining_time_attr.Set(remaining)
+            if elapsed >= processing_time:
+                # 작업 완료 처리
+                job_name = current_job
+                if job_name:
+                    job_prim = stage.GetPrimAtPath(f\"/World/{job_name}\")
+                    if job_prim: #rename
+                        omni.kit.commands.execute(
+                            'MovePrim',
+                            path_from=job_prim.GetPath(),
+                            path_to=f\"/World/{job_name}_complete\"
+                            )
+                        new_prim_path = f\"/World/{job_name}_complete\"
+                        new_job_prim = stage.GetPrimAtPath(new_prim_path)
+                        if new_job_prim:
+                            # 3. 위치 변경: xformOp:translate 속성 설정
+                            translate_attr = new_job_prim.GetAttribute(\"xformOp:translate\")
+                            translate_attr.Set((-6.0, 0.0, 0.5))
+                    db.log_info(f\"Finished {job_name}\")
+                state_attr.Set(\"idle\")
+                job_start_time1 = None  # 작업 종료 시 초기화
+                if current_job_attr:
+                    current_job_attr.Set(\"\")
+                if remaining_time_attr:
+                    remaining_time_attr.Set(0.0)
+        else:
+            # 만약 job_start_time이 None이면 남은 시간 0으로 처리
+            if remaining_time_attr:
+                remaining_time_attr.Set(0.0)
+    else:
+        # idle 상태일 때 남은 처리시간은 0
+        if remaining_time_attr:
+            remaining_time_attr.Set(0.0)
+    return True
+"""
+                custom token inputs:scriptPath
+                custom double inputs:simulation_time
+                prepend double inputs:simulation_time.connect = </World/Server1/Working_server1/on_playback_tick.outputs:time>
+                custom bool inputs:usePath
+                token node:type = "omni.graph.scriptnode.ScriptNode"
+                int node:typeVersion = 2
+                custom uint outputs:execOut (
+                    customData = {
+                        bool isExecution = 1
+                    }
+                )
+                custom bool state:omni_initialized
+                uniform token ui:nodegraph:node:expansionState = "open"
+                uniform float2 ui:nodegraph:node:pos = (-227.64159, -129.50331)
+            }
+        }
+    }
+
+    def OmniGraph "select_server" (
+        active = false
+    )
+    {
+        token evaluationMode = "Automatic"
+        token evaluator:type = "execution"
+        token fabricCacheBacking = "StageWithoutHistory"
+        int2 fileFormatVersion = (1, 9)
+        token pipelineStage = "pipelineStageSimulation"
+
+        def OmniGraphNode "read_prims" (
+            prepend apiSchemas = ["NodeGraphNodeAPI"]
+        )
+        {
+            custom int inputs:_debugStamp
+            custom bool inputs:applySkelBinding
+            custom string inputs:attrNamesToImport = '["route"]'
+            custom bool inputs:computeBoundingBox
+            custom bool inputs:enableBundleChangeTracking
+            custom bool inputs:enableChangeTracking
+            custom string inputs:pathPattern = "/World/Job*"
+            custom rel inputs:prims (
+                customData = {
+                    dictionary omni = {
+                        dictionary graph = {
+                            string relType = "target"
+                        }
+                    }
+                }
+            )
+            custom string inputs:typePattern
+            custom timecode inputs:usdTimecode
+            token node:type = "omni.graph.nodes.ReadPrimsV2"
+            int node:typeVersion = 1
+            custom rel outputs_primsBundle (
+                customData = {
+                    dictionary omni = {
+                        dictionary graph = {
+                            string relType = "bundle"
+                        }
+                    }
+                }
+            )
+            custom bool state:applySkelBinding
+            custom string state:attrNamesToImport
+            custom bool state:computeBoundingBox
+            custom bool state:enableBundleChangeTracking
+            custom bool state:enableChangeTracking
+            custom string state:pathPattern
+            custom string state:typePattern
+            custom timecode state:usdTimecode
+            uniform token ui:nodegraph:node:expansionState = "open"
+            uniform float2 ui:nodegraph:node:pos = (-350.61493, -90.3495)
+        }
+
+        def OmniGraphNode "switch_on_token" (
+            prepend apiSchemas = ["NodeGraphNodeAPI"]
+        )
+        {
+            custom token inputs:branch00 = "1"
+            custom token inputs:branch01 = "2"
+            custom token inputs:branch02 = "3"
+            custom uint inputs:execIn (
+                customData = {
+                    bool isExecution = 1
+                }
+            )
+            custom token inputs:value
+            prepend token inputs:value.connect = </World/select_server/extract_attribute.outputs:output>
+            token node:type = "omni.graph.action.SwitchToken"
+            int node:typeVersion = 2
+            custom uint outputs:output00 (
+                customData = {
+                    bool isExecution = 1
+                }
+            )
+            custom uint outputs:output01 (
+                customData = {
+                    bool isExecution = 1
+                }
+            )
+            custom uint outputs:output02 (
+                customData = {
+                    bool isExecution = 1
+                }
+            )
+            uniform token ui:nodegraph:node:expansionState = "open"
+            uniform float2 ui:nodegraph:node:pos = (134.20561, 27.643417)
+        }
+
+        def OmniGraphNode "extract_attribute" (
+            prepend apiSchemas = ["NodeGraphNodeAPI"]
+        )
+        {
+            custom token inputs:attrName = "[route]"
+            custom rel inputs:data (
+                customData = {
+                    dictionary omni = {
+                        dictionary graph = {
+                            string relType = "bundle"
+                        }
+                    }
+                }
+            )
+            prepend rel inputs:data = </World/select_server/read_prims.outputs_primsBundle>
+            token node:type = "omni.graph.nodes.ExtractAttribute"
+            int node:typeVersion = 1
+            custom token outputs:output
+            uniform token ui:nodegraph:node:expansionState = "open"
+            uniform float2 ui:nodegraph:node:pos = (-94.384834, 94.42742)
+        }
+
+        def OmniGraphNode "go_1" (
+            prepend apiSchemas = ["NodeGraphNodeAPI"]
+        )
+        {
+            custom uint inputs:execIn (
+                customData = {
+                    bool isExecution = 1
+                }
+            )
+            prepend uint inputs:execIn.connect = </World/select_server/switch_on_token.outputs:output00>
+            custom string inputs:script = """from pxr import UsdGeom, Gf, Sdf
+import omni.usd
+
+def compute(db):
+    # Script Node에 꼭 float 타입으로 입력된 시간 받아오기
+    current_time = db.inputs.time if hasattr(db.inputs, 'time') else 0.0
+
+    # USD 스테이지에서 큐브 prim 찾기
+    stage = omni.usd.get_context().get_stage()
+    prim = stage.GetPrimAtPath('/World/Job1')
+    if not prim or not prim.IsValid():
+        db.log_error('Prim /World/Job1 을 찾을 수 없습니다.')
+        return False
+
+    # Xformable로 변환 속성 제어 준비
+    xform = UsdGeom.Xformable(prim)
+    ops = xform.GetOrderedXformOps()
+
+    # 위치 보간: 시작(3,0,0), 목표(-3,0,0), 시간 0~10 범위 내 선형 보간
+    start_pos = Gf.Vec3d(3, 0, 0)
+    end_pos = Gf.Vec3d(-3, 0, 0)
+    t = max(0.0, min(current_time / 10.0, 1.0))  # 0 이상 1 이하 값으로 정규화
+    interp_pos = start_pos * (1 - t) + end_pos * t
+
+    # translate Op가 있으면 사용, 없으면 새로 추가
+    if ops:
+        translate_op = ops[0]
+    else:
+        translate_op = xform.AddTranslateOp()
+
+    # 시간에 해당하는 위치 값 세팅 (타임 코드 첨부)
+    translate_op.Set(interp_pos, time=Sdf.TimeCode(current_time))
+
+    # 씬 레이어 저장 (필요에 따라)
+    stage.GetRootLayer().Save()
+
+    return True
+"""
+            custom token inputs:scriptPath
+            custom float inputs:time
+            prepend float inputs:time.connect = </World/select_server/read_time.outputs:frame>
+            custom bool inputs:usePath
+            token node:type = "omni.graph.scriptnode.ScriptNode"
+            int node:typeVersion = 2
+            custom uint outputs:execOut (
+                customData = {
+                    bool isExecution = 1
+                }
+            )
+            custom bool state:omni_initialized
+            uniform token ui:nodegraph:node:expansionState = "open"
+            uniform float2 ui:nodegraph:node:pos = (452.60956, 175.12311)
+        }
+
+        def OmniGraphNode "read_time" (
+            prepend apiSchemas = ["NodeGraphNodeAPI"]
+        )
+        {
+            token node:type = "omni.graph.nodes.ReadTime"
+            int node:typeVersion = 1
+            custom double outputs:absoluteSimTime
+            custom double outputs:deltaSeconds
+            custom double outputs:frame
+            custom bool outputs:isPlaying
+            custom double outputs:time
+            custom double outputs:timeSinceStart
+            uniform token ui:nodegraph:node:expansionState = "open"
+            uniform float2 ui:nodegraph:node:pos = (168.30266, 398.54056)
+        }
+    }
+
+    def Xform "Source" (
+        kind = "component"
+    )
+    {
+        custom double job_interval = 5
+        quatd xformOp:orient = (1, 0, 0, 0)
+        double3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (3, 0, 0.5)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+
+        def Mesh "Cube" (
+            kind = "subcomponent"
+        )
+        {
+            float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+            int[] faceVertexCounts = [4, 4, 4, 4, 4, 4]
+            int[] faceVertexIndices = [0, 1, 3, 2, 4, 6, 7, 5, 6, 2, 3, 7, 4, 5, 1, 0, 4, 0, 2, 6, 5, 7, 3, 1]
+            normal3f[] normals = [(0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, -1), (0, 0, -1), (0, 0, -1), (0, 0, -1), (0, 1, 0), (0, 1, 0), (0, 1, 0), (0, 1, 0), (0, -1, 0), (0, -1, 0), (0, -1, 0), (0, -1, 0), (-1, 0, 0), (-1, 0, 0), (-1, 0, 0), (-1, 0, 0), (1, 0, 0), (1, 0, 0), (1, 0, 0), (1, 0, 0)] (
+                interpolation = "faceVarying"
+            )
+            point3f[] points = [(-0.5, -0.5, 0.5), (0.5, -0.5, 0.5), (-0.5, 0.5, 0.5), (0.5, 0.5, 0.5), (-0.5, -0.5, -0.5), (0.5, -0.5, -0.5), (-0.5, 0.5, -0.5), (0.5, 0.5, -0.5)]
+            texCoord2f[] primvars:st = [(0, 0), (1, 0), (1, 1), (0, 1), (1, 0), (1, 1), (0, 1), (0, 0), (0, 1), (0, 0), (1, 0), (1, 1), (0, 0), (1, 0), (1, 1), (0, 1), (0, 0), (1, 0), (1, 1), (0, 1), (1, 0), (1, 1), (0, 1), (0, 0)] (
+                interpolation = "faceVarying"
+            )
+            uniform token subdivisionScheme = "none"
+            quatd xformOp:orient = (1, 0, 0, 0)
+            double3 xformOp:scale = (1, 1, 1)
+            double3 xformOp:translate = (0, 0, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+        }
+
+        def OmniGraph "logic_source" (
+            active = false
+        )
+        {
+            token evaluationMode = "Automatic"
+            token evaluator:type = "execution"
+            token fabricCacheBacking = "StageWithoutHistory"
+            int2 fileFormatVersion = (1, 9)
+            custom bool graph:variable:isLooping = 1 (
+                customData = {
+                    token scope = "private"
+                }
+                displayName = "isLooping"
+            )
+            custom token graph:variable:name (
+                customData = {
+                    token scope = "private"
+                }
+                displayName = "name"
+            )
+            custom token graph:variable:primPath (
+                customData = {
+                    token scope = "private"
+                }
+                displayName = "primPath"
+            )
+            token pipelineStage = "pipelineStageSimulation"
+
+            def OmniGraphNode "read_prim_attribute" (
+                prepend apiSchemas = ["NodeGraphNodeAPI"]
+            )
+            {
+                custom token inputs:name = "job_interval"
+                prepend token inputs:name.connect = </World/Source/logic_source/read_variable.outputs:value>
+                custom rel inputs:prim = </World/Source> (
+                    customData = {
+                        dictionary omni = {
+                            dictionary graph = {
+                                string relType = "target"
+                            }
+                        }
+                    }
+                )
+                custom token inputs:primPath = "/World/source/logic_source/read_prim_attribute"
+                prepend token inputs:primPath.connect = </World/Source/logic_source/read_variable.outputs:value>
+                custom timecode inputs:usdTimecode = nan
+                custom bool inputs:usePath = 0
+                token node:type = "omni.graph.nodes.ReadPrimAttribute"
+                int node:typeVersion = 3
+                custom token outputs:value = ""
+                custom bool state:correctlySetup
+                custom uint64 state:importPath
+                custom bool state:reimportAtTime
+                custom uint64 state:srcAttrib
+                custom uint64 state:srcPath
+                custom uint64 state:srcPathAsToken
+                custom double state:time
+                uniform token ui:nodegraph:node:expansionState = "minimized"
+                uniform float2 ui:nodegraph:node:pos = (-612.98364, 511.64185)
+            }
+
+            def OmniGraphNode "script_node" (
+                prepend apiSchemas = ["NodeGraphNodeAPI"]
+            )
+            {
+                custom uint inputs:execIn (
+                    customData = {
+                        bool isExecution = 1
+                    }
+                )
+                prepend uint inputs:execIn.connect = </World/Source/logic_source/delay.outputs:finished>
+                custom string inputs:script = '''import omni.kit.commands
+from pxr import Sdf
+import omni.usd
+
+def setup(db):
+    state = db.per_instance_state
+    state.job_count = 0
+
+def compute(db):
+    state = db.per_instance_state
+
+    
+    state.job_count += 1
+
+    
+    import random
+    route = random.choice([1, 2, 3])
+    job_name = f"/World/Job{state.job_count}"
+
+  
+    omni.kit.commands.execute(
+        "CreateMeshPrimCommand",
+        prim_type="Cube",
+        prim_path=job_name,
+        select_new_prim=True,
+        prepend_default_prim=True,
+        above_ground=True
+    )
+
+    stage = omni.usd.get_context().get_stage()
+    job_prim = stage.GetPrimAtPath(job_name)
+    if not job_prim:
+        db.log_error(f"Failed to find prim at {job_name}")
+        return False
+
+    route_attr = job_prim.CreateAttribute("route", Sdf.ValueTypeNames.String)
+    route_attr.Set(str(route))
+
+    db.log_info(f"Created Job{state.job_count} with route {route}")
+
+    return True'''
+                custom token inputs:scriptPath
+                custom bool inputs:usePath
+                token node:type = "omni.graph.scriptnode.ScriptNode"
+                int node:typeVersion = 2
+                custom uint outputs:execOut (
+                    customData = {
+                        bool isExecution = 1
+                    }
+                )
+                custom bool state:omni_initialized
+                uniform token ui:nodegraph:node:expansionState = "open"
+                uniform float2 ui:nodegraph:node:pos = (-183.15884, 360.00357)
+            }
+
+            def OmniGraphNode "for_loop" (
+                prepend apiSchemas = ["NodeGraphNodeAPI"]
+            )
+            {
+                custom uint inputs:breakLoop (
+                    customData = {
+                        bool isExecution = 1
+                    }
+                )
+                prepend uint inputs:breakLoop.connect = </World/Source/logic_source/break.outputs:execOut>
+                custom uint inputs:execIn (
+                    customData = {
+                        bool isExecution = 1
+                    }
+                )
+                prepend uint inputs:execIn.connect = [
+                    </World/Source/logic_source/on_custom_event.outputs:execOut>,
+                    </World/Source/logic_source/on_loaded.outputs:execOut>,
+                    </World/Source/logic_source/stage_start.outputs:execOut>,
+                ]
+                custom int inputs:start
+                custom int inputs:step = 1
+                custom int inputs:stop = 19
+                token node:type = "omni.graph.action.ForLoop"
+                int node:typeVersion = 2
+                custom uint outputs:finished (
+                    customData = {
+                        bool isExecution = 1
+                    }
+                )
+                custom int outputs:index = 0
+                custom uint outputs:loopBody (
+                    customData = {
+                        bool isExecution = 1
+                    }
+                )
+                custom int outputs:value = 0
+                custom int state:i = 1
+                uniform token ui:nodegraph:node:expansionState = "open"
+                uniform float2 ui:nodegraph:node:pos = (-698.8526, 213.31445)
+            }
+
+            def OmniGraphNode "delay" (
+                prepend apiSchemas = ["NodeGraphNodeAPI"]
+            )
+            {
+                custom double inputs:duration = 60.00000089406967
+                delete double inputs:duration.connect = [
+                    </World/Source/logic_source/read_prim_attribute.outputs:value>,
+                    </World/Source/logic_source/read_variable.outputs:value>,
+                ]
+                prepend double inputs:duration.connect = [
+                    </World/Source/logic_source/write_variable.outputs:value>,
+                    </World/Source/logic_source/read_variable.outputs:value>,
+                    </World/Source/logic_source/read_prim_attribute.outputs:value>,
+                ]
+                custom uint inputs:execIn (
+                    customData = {
+                        bool isExecution = 1
+                    }
+                )
+                prepend uint inputs:execIn.connect = </World/Source/logic_source/for_loop.outputs:loopBody>
+                token node:type = "omni.graph.action.Delay"
+                int node:typeVersion = 2
+                custom uint outputs:finished (
+                    customData = {
+                        bool isExecution = 1
+                    }
+                )
+                uniform token ui:nodegraph:node:expansionState = "open"
+                uniform float2 ui:nodegraph:node:pos = (-409.7118, 343.6204)
+            }
+
+            def OmniGraphNode "break" (
+                prepend apiSchemas = ["NodeGraphNodeAPI"]
+            )
+            {
+                custom token inputs:eventName = "Simulation Stop Play" (
+                    allowedTokens = ["Saved", "Selection Changed", "Hierarchy Changed", "OmniGraph Start Play", "OmniGraph Stop Play", "Simulation Start Play", "Simulation Stop Play", "Animation Start Play", "Animation Stop Play"]
+                )
+                custom bool inputs:onlyPlayback
+                token node:type = "omni.graph.action.OnStageEvent"
+                int node:typeVersion = 4
+                custom uint outputs:execOut (
+                    customData = {
+                        bool isExecution = 1
+                    }
+                )
+                uniform token ui:nodegraph:node:expansionState = "open"
+                uniform float2 ui:nodegraph:node:pos = (-971.96747, 217.83415)
+            }
+
+            def OmniGraphNode "stage_start" (
+                prepend apiSchemas = ["NodeGraphNodeAPI"]
+            )
+            {
+                custom token inputs:eventName = "Simulation Start Play" (
+                    allowedTokens = ["Saved", "Selection Changed", "Hierarchy Changed", "OmniGraph Start Play", "OmniGraph Stop Play", "Simulation Start Play", "Simulation Stop Play", "Animation Start Play", "Animation Stop Play"]
+                )
+                custom bool inputs:onlyPlayback
+                token node:type = "omni.graph.action.OnStageEvent"
+                int node:typeVersion = 4
+                custom uint outputs:execOut (
+                    customData = {
+                        bool isExecution = 1
+                    }
+                )
+                uniform token ui:nodegraph:node:expansionState = "open"
+                uniform float2 ui:nodegraph:node:pos = (-990.7233, 384.7545)
+            }
+        }
+    }
+
+    def Xform "Server2"
+    {
+        custom string current_job = ""
+        custom float processing_time = 15
+        custom string[] queue = []
+        custom float remaining_time = 0
+        custom string state = "idle"
+        quatd xformOp:orient = (1, 0, 0, 0)
+        double3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-3, 0, 0.5)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+
+        def Mesh "server2"
+        {
+            float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+            int[] faceVertexCounts = [4, 4, 4, 4, 4, 4]
+            int[] faceVertexIndices = [0, 1, 3, 2, 4, 6, 7, 5, 6, 2, 3, 7, 4, 5, 1, 0, 4, 0, 2, 6, 5, 7, 3, 1]
+            normal3f[] normals = [(0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, -1), (0, 0, -1), (0, 0, -1), (0, 0, -1), (0, 1, 0), (0, 1, 0), (0, 1, 0), (0, 1, 0), (0, -1, 0), (0, -1, 0), (0, -1, 0), (0, -1, 0), (-1, 0, 0), (-1, 0, 0), (-1, 0, 0), (-1, 0, 0), (1, 0, 0), (1, 0, 0), (1, 0, 0), (1, 0, 0)] (
+                interpolation = "faceVarying"
+            )
+            point3f[] points = [(-0.5, -0.5, 0.5), (0.5, -0.5, 0.5), (-0.5, 0.5, 0.5), (0.5, 0.5, 0.5), (-0.5, -0.5, -0.5), (0.5, -0.5, -0.5), (-0.5, 0.5, -0.5), (0.5, 0.5, -0.5)]
+            texCoord2f[] primvars:st = [(0, 0), (1, 0), (1, 1), (0, 1), (1, 0), (1, 1), (0, 1), (0, 0), (0, 1), (0, 0), (1, 0), (1, 1), (0, 0), (1, 0), (1, 1), (0, 1), (0, 0), (1, 0), (1, 1), (0, 1), (1, 0), (1, 1), (0, 1), (0, 0)] (
+                interpolation = "faceVarying"
+            )
+            uniform token subdivisionScheme = "none"
+            quatd xformOp:orient = (1, 0, 0, 0)
+            double3 xformOp:scale = (1, 1, 1)
+            double3 xformOp:translate = (0, 0, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+        }
+
+        def OmniGraph "Working_server2" (
+            active = true
+        )
+        {
+            token evaluationMode = "Automatic"
+            token evaluator:type = "execution"
+            token fabricCacheBacking = "StageWithoutHistory"
+            int2 fileFormatVersion = (1, 9)
+            token pipelineStage = "pipelineStageSimulation"
+
+            def OmniGraphNode "script_node_01" (
+                prepend apiSchemas = ["NodeGraphNodeAPI"]
+            )
+            {
+                custom uint inputs:execIn (
+                    customData = {
+                        bool isExecution = 1
+                    }
+                )
+                delete uint inputs:execIn.connect = </World/Server2/Working_server2/on_stage_event.outputs:execOut>
+                prepend uint inputs:execIn.connect = [
+                    </World/Server2/Working_server2/on_stage_event.outputs:execOut>,
+                    </World/Server2/Working_server2/on_playback_tick.outputs:tick>,
+                ]
+                custom string inputs:script = """import omni.usd
+
+def compute(db):
+    # Server ID (string)
+    my_server_id = \"2\"
+    # Server prim path
+    server_prim_path = \"/World/Server2\"
+
+    # Get the USD Stage
+    stage = omni.usd.get_context().get_stage()
+    server_prim = stage.GetPrimAtPath(server_prim_path)
+    if not server_prim:
+        db.log_error(f\"Server prim {server_prim_path} not found.\")
+        return False
+
+    # Read the server's queue attribute (create if missing)
+    queue_attr = server_prim.GetAttribute(\"queue\")
+    queue = list(queue_attr.Get() or [])
+    # Traverse all prims in the stage
+    for prim in stage.Traverse():
+        name = prim.GetName()
+        if name.startswith(\"Job\"):  # e.g. Job1, Job2, ...
+            route_attr = prim.GetAttribute(\"route\")
+            if route_attr:
+                route_val = route_attr.Get()
+                if str(route_val) == my_server_id:
+                    if name not in queue:
+                        queue.append(name)
+                        queue_attr.Set(queue)
+                        db.log_info(f\"Added {name} to server {my_server_id}'s queue.\")
+    return True
+"""
+                custom token inputs:scriptPath
+                custom bool inputs:usePath
+                token node:type = "omni.graph.scriptnode.ScriptNode"
+                int node:typeVersion = 2
+                custom uint outputs:execOut (
+                    customData = {
+                        bool isExecution = 1
+                    }
+                )
+                custom bool state:omni_initialized
+                uniform token ui:nodegraph:node:expansionState = "open"
+                uniform float2 ui:nodegraph:node:pos = (-447.76413, -140.55548)
+            }
+
+            def OmniGraphNode "on_playback_tick" (
+                prepend apiSchemas = ["NodeGraphNodeAPI"]
+            )
+            {
+                token node:type = "omni.graph.action.OnPlaybackTick"
+                int node:typeVersion = 2
+                custom double outputs:deltaSeconds
+                custom double outputs:frame
+                custom uint outputs:tick (
+                    customData = {
+                        bool isExecution = 1
+                    }
+                )
+                custom double outputs:time
+                uniform token ui:nodegraph:node:expansionState = "open"
+                uniform float2 ui:nodegraph:node:pos = (-663.44525, -64.18973)
+            }
+
+            def OmniGraphNode "working" (
+                prepend apiSchemas = ["NodeGraphNodeAPI"]
+            )
+            {
+                custom uint inputs:execIn (
+                    customData = {
+                        bool isExecution = 1
+                    }
+                )
+                prepend uint inputs:execIn.connect = </World/Server2/Working_server2/script_node_01.outputs:execOut>
+                custom string inputs:script = """import omni.usd
+
+# Script 노드의 상태를 저장할 변수 (OmniGraph에서는 self/context 권장, 여기선 예시로 global 사용)
+job_start_time2 = None  # 작업 시작 시각(시뮬레이션 시간)
+
+# compute 함수: simulation_time을 입력으로 받음
+def compute(db):
+    global job_start_time2
+    simulation_time = db.inputs.simulation_time
+    server_prim_path = \"/World/Server2\"
+    stage = omni.usd.get_context().get_stage()
+    server_prim = stage.GetPrimAtPath(server_prim_path)
+    if not server_prim:
+        db.log_error(f\"Server prim {server_prim_path} not found.\")
+        return False
+
+    # 속성 가져오기
+    state_attr = server_prim.GetAttribute(\"state\")
+    queue_attr = server_prim.GetAttribute(\"queue\")
+    processing_time_attr = server_prim.GetAttribute(\"processing_time\")  # 작업 소요 시간(예: 180)
+    current_job_attr = server_prim.GetAttribute(\"current_job\")
+    remaining_time_attr = server_prim.GetAttribute(\"remaining_time\")
+
+    
+    state = state_attr.Get() if state_attr else \"idle\"
+    queue = list(queue_attr.Get() or [])
+    processing_time = processing_time_attr.Get() or 180  # 기본값 180초
+    current_job = current_job_attr.Get() if current_job_attr else \"\"
+
+    # 상태별 로직
+    if state == \"idle\" and queue:
+        # 작업 시작: queue에서 잡 pop, current_job에 저장
+        job_name = queue.pop(0)
+        queue_attr.Set(queue)
+        state_attr.Set(\"busy\")
+        job_start_time2 = simulation_time  # 작업 시작 시각을 변수에 저장
+        if current_job_attr:
+            current_job_attr.Set(job_name)
+        db.log_info(f\"Started processing {job_name}\")
+        if remaining_time_attr:
+            remaining_time_attr.Set(processing_time)
+
+    elif state == \"busy\":
+        if job_start_time2 is not None:
+            elapsed = simulation_time - job_start_time2
+            remaining = max(0, processing_time - elapsed)
+            if remaining_time_attr:
+                remaining_time_attr.Set(remaining)
+            if elapsed >= processing_time:
+                # 작업 완료 처리
+                job_name = current_job
+                if job_name:
+                    job_prim = stage.GetPrimAtPath(f\"/World/{job_name}\")
+                    if job_prim: #rename
+                        omni.kit.commands.execute(
+                            'MovePrim',
+                            path_from=job_prim.GetPath(),
+                            path_to=f\"/World/{job_name}_complete\"
+                            )
+                        new_prim_path = f\"/World/{job_name}_complete\"
+                        new_job_prim = stage.GetPrimAtPath(new_prim_path)
+                        if new_job_prim:
+                            # 3. 위치 변경: xformOp:translate 속성 설정
+                            translate_attr = new_job_prim.GetAttribute(\"xformOp:translate\")
+                            translate_attr.Set((-6.0, 0.0, 0.5))
+                    db.log_info(f\"Finished {job_name}\")
+                state_attr.Set(\"idle\")
+                job_start_time2 = None  # 작업 종료 시 초기화
+                if current_job_attr:
+                    current_job_attr.Set(\"\")
+                if remaining_time_attr:
+                    remaining_time_attr.Set(0.0)
+        else:
+            # 만약 job_start_time이 None이면 남은 시간 0으로 처리
+            if remaining_time_attr:
+                remaining_time_attr.Set(0.0)
+    else:
+        # idle 상태일 때 남은 처리시간은 0
+        if remaining_time_attr:
+            remaining_time_attr.Set(0.0)
+    return True
+"""
+                custom token inputs:scriptPath
+                custom double inputs:simulation_time
+                prepend double inputs:simulation_time.connect = </World/Server2/Working_server2/on_playback_tick.outputs:time>
+                custom bool inputs:usePath
+                token node:type = "omni.graph.scriptnode.ScriptNode"
+                int node:typeVersion = 2
+                custom uint outputs:execOut (
+                    customData = {
+                        bool isExecution = 1
+                    }
+                )
+                custom bool state:omni_initialized
+                uniform token ui:nodegraph:node:expansionState = "open"
+                uniform float2 ui:nodegraph:node:pos = (-227.64159, -128.66214)
+            }
+        }
+    }
+
+    def Xform "Server3"
+    {
+        custom string current_job = ""
+        custom float processing_time = 15
+        custom string[] queue = []
+        custom float remaining_time = 6.116667
+        custom string state = "idle"
+        quatd xformOp:orient = (1, 0, 0, 0)
+        double3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-3, -3, 0.5)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+
+        def Mesh "server3"
+        {
+            float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+            int[] faceVertexCounts = [4, 4, 4, 4, 4, 4]
+            int[] faceVertexIndices = [0, 1, 3, 2, 4, 6, 7, 5, 6, 2, 3, 7, 4, 5, 1, 0, 4, 0, 2, 6, 5, 7, 3, 1]
+            normal3f[] normals = [(0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, -1), (0, 0, -1), (0, 0, -1), (0, 0, -1), (0, 1, 0), (0, 1, 0), (0, 1, 0), (0, 1, 0), (0, -1, 0), (0, -1, 0), (0, -1, 0), (0, -1, 0), (-1, 0, 0), (-1, 0, 0), (-1, 0, 0), (-1, 0, 0), (1, 0, 0), (1, 0, 0), (1, 0, 0), (1, 0, 0)] (
+                interpolation = "faceVarying"
+            )
+            point3f[] points = [(-0.5, -0.5, 0.5), (0.5, -0.5, 0.5), (-0.5, 0.5, 0.5), (0.5, 0.5, 0.5), (-0.5, -0.5, -0.5), (0.5, -0.5, -0.5), (-0.5, 0.5, -0.5), (0.5, 0.5, -0.5)]
+            texCoord2f[] primvars:st = [(0, 0), (1, 0), (1, 1), (0, 1), (1, 0), (1, 1), (0, 1), (0, 0), (0, 1), (0, 0), (1, 0), (1, 1), (0, 0), (1, 0), (1, 1), (0, 1), (0, 0), (1, 0), (1, 1), (0, 1), (1, 0), (1, 1), (0, 1), (0, 0)] (
+                interpolation = "faceVarying"
+            )
+            uniform token subdivisionScheme = "none"
+            quatd xformOp:orient = (1, 0, 0, 0)
+            double3 xformOp:scale = (1, 1, 1)
+            double3 xformOp:translate = (0, 0, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+        }
+
+        def OmniGraph "Working_server3" (
+            active = true
+        )
+        {
+            token evaluationMode = "Automatic"
+            token evaluator:type = "execution"
+            token fabricCacheBacking = "StageWithoutHistory"
+            int2 fileFormatVersion = (1, 9)
+            token pipelineStage = "pipelineStageSimulation"
+
+            def OmniGraphNode "script_node_01" (
+                prepend apiSchemas = ["NodeGraphNodeAPI"]
+            )
+            {
+                custom uint inputs:execIn (
+                    customData = {
+                        bool isExecution = 1
+                    }
+                )
+                prepend uint inputs:execIn.connect = [
+                    </World/Server3/Working_server3/on_stage_event.outputs:execOut>,
+                    </World/Server3/Working_server3/on_playback_tick.outputs:tick>,
+                ]
+                custom string inputs:script = """import omni.usd
+
+def compute(db):
+    # Server ID (string)
+    my_server_id = \"3\"
+    # Server prim path
+    server_prim_path = \"/World/Server3\"
+
+    # Get the USD Stage
+    stage = omni.usd.get_context().get_stage()
+    server_prim = stage.GetPrimAtPath(server_prim_path)
+    if not server_prim:
+        db.log_error(f\"Server prim {server_prim_path} not found.\")
+        return False
+
+    # Read the server's queue attribute (create if missing)
+    queue_attr = server_prim.GetAttribute(\"queue\")
+    queue = list(queue_attr.Get() or [])
+    # Traverse all prims in the stage
+    for prim in stage.Traverse():
+        name = prim.GetName()
+        if name.startswith(\"Job\"):  # e.g. Job1, Job2, ...
+            route_attr = prim.GetAttribute(\"route\")
+            if route_attr:
+                route_val = route_attr.Get()
+                if str(route_val) == my_server_id:
+                    if name not in queue:
+                        queue.append(name)
+                        queue_attr.Set(queue)
+                        db.log_info(f\"Added {name} to server {my_server_id}'s queue.\")
+
+    return True
+"""
+                custom token inputs:scriptPath
+                custom bool inputs:usePath
+                token node:type = "omni.graph.scriptnode.ScriptNode"
+                int node:typeVersion = 2
+                custom uint outputs:execOut (
+                    customData = {
+                        bool isExecution = 1
+                    }
+                )
+                custom bool state:omni_initialized
+                uniform token ui:nodegraph:node:expansionState = "open"
+                uniform float2 ui:nodegraph:node:pos = (-447.76413, -140.55548)
+            }
+
+            def OmniGraphNode "on_playback_tick" (
+                prepend apiSchemas = ["NodeGraphNodeAPI"]
+            )
+            {
+                token node:type = "omni.graph.action.OnPlaybackTick"
+                int node:typeVersion = 2
+                custom double outputs:deltaSeconds
+                custom double outputs:frame
+                custom uint outputs:tick (
+                    customData = {
+                        bool isExecution = 1
+                    }
+                )
+                custom double outputs:time
+                uniform token ui:nodegraph:node:expansionState = "open"
+                uniform float2 ui:nodegraph:node:pos = (-692.04504, -40.636795)
+            }
+
+            def OmniGraphNode "working" (
+                prepend apiSchemas = ["NodeGraphNodeAPI"]
+            )
+            {
+                custom uint inputs:execIn (
+                    customData = {
+                        bool isExecution = 1
+                    }
+                )
+                prepend uint inputs:execIn.connect = </World/Server3/Working_server3/script_node_01.outputs:execOut>
+                custom string inputs:script = """import omni.usd
+
+# Script 노드의 상태를 저장할 변수 (OmniGraph에서는 self/context 권장, 여기선 예시로 global 사용)
+job_start_time3 = None  # 작업 시작 시각(시뮬레이션 시간)
+
+# compute 함수: simulation_time을 입력으로 받음
+def compute(db):
+    global job_start_time3
+    simulation_time = db.inputs.simulation_time
+    server_prim_path = \"/World/Server3\"
+    stage = omni.usd.get_context().get_stage()
+    server_prim = stage.GetPrimAtPath(server_prim_path)
+    if not server_prim:
+        db.log_error(f\"Server prim {server_prim_path} not found.\")
+        return False
+
+    # 속성 가져오기
+    state_attr = server_prim.GetAttribute(\"state\")
+    queue_attr = server_prim.GetAttribute(\"queue\")
+    processing_time_attr = server_prim.GetAttribute(\"processing_time\")  # 작업 소요 시간(예: 180)
+    current_job_attr = server_prim.GetAttribute(\"current_job\")
+    remaining_time_attr = server_prim.GetAttribute(\"remaining_time\")
+
+
+    state = state_attr.Get() if state_attr else \"idle\"
+    queue = list(queue_attr.Get() or [])
+    processing_time = processing_time_attr.Get() or 180  # 기본값 180초
+    current_job = current_job_attr.Get() if current_job_attr else \"\"
+
+    # 상태별 로직
+    if state == \"idle\" and queue:
+        # 작업 시작: queue에서 잡 pop, current_job에 저장
+        job_name = queue.pop(0)
+        queue_attr.Set(queue)
+        state_attr.Set(\"busy\")
+        job_start_time3 = simulation_time  # 작업 시작 시각을 변수에 저장
+        if current_job_attr:
+            current_job_attr.Set(job_name)
+        db.log_info(f\"Started processing {job_name}\")
+        if remaining_time_attr:
+            remaining_time_attr.Set(processing_time)
+
+    elif state == \"busy\":
+        if job_start_time3 is not None:
+            elapsed = simulation_time - job_start_time3
+            remaining = max(0, processing_time - elapsed)
+            if remaining_time_attr:
+                remaining_time_attr.Set(remaining)
+            if elapsed >= processing_time:
+                # 작업 완료 처리
+                job_name = current_job
+                if job_name:
+                    job_prim = stage.GetPrimAtPath(f\"/World/{job_name}\")
+                    if job_prim: #rename
+                        omni.kit.commands.execute(
+                            'MovePrim',
+                            path_from=job_prim.GetPath(),
+                            path_to=f\"/World/{job_name}_complete\"
+                            )
+                        new_prim_path = f\"/World/{job_name}_complete\"
+                        new_job_prim = stage.GetPrimAtPath(new_prim_path)
+                        if new_job_prim:
+                            # 3. 위치 변경: xformOp:translate 속성 설정
+                            translate_attr = new_job_prim.GetAttribute(\"xformOp:translate\")
+                            translate_attr.Set((-6.0, 0.0, 0.5))
+                    db.log_info(f\"Finished {job_name}\")
+                state_attr.Set(\"idle\")
+                job_start_time3 = None  # 작업 종료 시 초기화
+                if current_job_attr:
+                    current_job_attr.Set(\"\")
+                if remaining_time_attr:
+                    remaining_time_attr.Set(0.0)
+        else:
+            # 만약 job_start_time이 None이면 남은 시간 0으로 처리
+            if remaining_time_attr:
+                remaining_time_attr.Set(0.0)
+    else:
+        # idle 상태일 때 남은 처리시간은 0
+        if remaining_time_attr:
+            remaining_time_attr.Set(0.0)
+    return True
+"""
+                custom token inputs:scriptPath
+                custom double inputs:simulation_time
+                prepend double inputs:simulation_time.connect = </World/Server3/Working_server3/on_playback_tick.outputs:time>
+                custom bool inputs:usePath
+                token node:type = "omni.graph.scriptnode.ScriptNode"
+                int node:typeVersion = 2
+                custom uint outputs:execOut (
+                    customData = {
+                        bool isExecution = 1
+                    }
+                )
+                custom bool state:omni_initialized
+                uniform token ui:nodegraph:node:expansionState = "open"
+                uniform float2 ui:nodegraph:node:pos = (-227.64159, -129.50331)
+            }
+        }
+    }
+}
+
+def "Render" (
+    hide_in_stage_window = true
+    no_delete = true
+)
+{
+    def "OmniverseKit"
+    {
+        def "HydraTextures" (
+            hide_in_stage_window = true
+            no_delete = true
+        )
+        {
+            def RenderProduct "omni_kit_widget_viewport_ViewportTexture_0" (
+                prepend apiSchemas = ["OmniRtxSettingsCommonAdvancedAPI_1", "OmniRtxSettingsRtAdvancedAPI_1", "OmniRtxSettingsPtAdvancedAPI_1", "OmniRtxPostColorGradingAPI_1", "OmniRtxPostChromaticAberrationAPI_1", "OmniRtxPostBloomPhysicalAPI_1", "OmniRtxPostMatteObjectAPI_1", "OmniRtxPostCompositingAPI_1", "OmniRtxPostDofAPI_1", "OmniRtxPostMotionBlurAPI_1", "OmniRtxPostTvNoiseAPI_1", "OmniRtxPostTonemapIrayReinhardAPI_1", "OmniRtxPostDebugSettingsAPI_1", "OmniRtxDebugSettingsAPI_1"]
+                hide_in_stage_window = true
+                no_delete = true
+            )
+            {
+                rel camera = </OmniverseKit_Persp>
+                token omni:rtx:background:source:texture:textureMode = "repeatMirrored"
+                token omni:rtx:background:source:type = "domeLight"
+                bool omni:rtx:dlss:frameGeneration = 0
+                string omni:rtx:material:db:rtSensorNameToIdMap = "DefaultMaterial:0;AsphaltStandardMaterial:1;AsphaltWeatheredMaterial:2;VegetationGrassMaterial:3;WaterStandardMaterial:4;GlassStandardMaterial:5;FiberGlassMaterial:6;MetalAlloyMaterial:7;MetalAluminumMaterial:8;MetalAluminumOxidizedMaterial:9;PlasticStandardMaterial:10;RetroMarkingsMaterial:11;RetroSignMaterial:12;RubberStandardMaterial:13;SoilClayMaterial:14;ConcreteRoughMaterial:15;ConcreteSmoothMaterial:16;OakTreeBarkMaterial:17;FabricStandardMaterial:18;PlexiGlassStandardMaterial:19;MetalSilverMaterial:20"
+                bool omni:rtx:material:db:syncLoads = 1
+                bool omni:rtx:post:registeredCompositing:invertColorCorrection = 1
+                bool omni:rtx:post:registeredCompositing:invertToneMap = 1
+                bool omni:rtx:pt:lightcache:cached:dontResolveConflicts = 1
+                int omni:rtx:pt:maxSamplesPerLaunch = 2073600
+                int omni:rtx:pt:mgpu:maxPixelsPerRegionExponent = 12
+                color3f omni:rtx:rt:ambientLight:color = (0.1, 0.1, 0.1)
+                bool omni:rtx:rt:demoire = 0
+                bool omni:rtx:rt:ecoMode:enabled
+                bool omni:rtx:rt:lightcache:spatialCache:dontResolveConflicts = 1
+                bool omni:rtx:scene:hydra:materialSyncLoads = 1
+                bool omni:rtx:scene:hydra:mdlMaterialWarmup = 1
+                uint omni:rtx:viewTile:limit = 4294967295
+                rel orderedVars = </Render/Vars/LdrColor>
+                custom bool overrideClipRange = 0
+                uniform int2 resolution = (1280, 720)
+            }
+        }
+    }
+
+    def RenderSettings "OmniverseGlobalRenderSettings" (
+        prepend apiSchemas = ["OmniRtxSettingsGlobalRtAdvancedAPI_1", "OmniRtxSettingsGlobalPtAdvancedAPI_1"]
+        no_delete = true
+    )
+    {
+        rel products = </Render/OmniverseKit/HydraTextures/omni_kit_widget_viewport_ViewportTexture_0>
+    }
+
+    def "Vars"
+    {
+        def RenderVar "LdrColor" (
+            hide_in_stage_window = true
+            no_delete = true
+        )
+        {
+            uniform string sourceName = "LdrColor"
+        }
+    }
+}
+

@@ -1,0 +1,17 @@
+Metadata-Version: 2.4
+Name: MyTestProject
+Version: 0.1.0
+Summary: A custom project for Isaac Lab.
+Home-page: https://github.com/isaac-sim/IsaacLab.git
+Author: Isaac Lab Project Developers
+Author-email: Your Name <you@example.com>
+Maintainer: Isaac Lab Project Developers
+Classifier: Programming Language :: Python :: 3
+Classifier: License :: OSI Approved :: MIT License
+Classifier: Operating System :: OS Independent
+Requires-Python: >=3.10
+Description-Content-Type: text/markdown
+Dynamic: author
+Dynamic: home-page
+Dynamic: maintainer
+Dynamic: requires-python

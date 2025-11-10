@@ -1,0 +1,2 @@
+[gymnasium.envs]
+MyTestProject-Dispatch-v0 = MyTestProject.tasks.manager_based.mytestproject.DispatchEnvCfg:DispatchEnvCfg
